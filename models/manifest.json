@@ -1,0 +1,12 @@
+{
+  "model_version": "sms-v1-bc2add0f7838",
+  "sha256": "bc2add0f78380856288d6399f071a4839ffddd02949d94201735f901f9873609",
+  "sklearn_version": "1.5.2",
+  "threshold": 0.48999999999999977,
+  "source_sha256": "7d039a24a6083ed9ef0f806ebad56bbb976e3aeb8de05669173bfdc4996c239d",
+  "selected": "logistic",
+  "classes": [
+    "ham",
+    "spam"
+  ]
+}

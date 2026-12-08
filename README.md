@@ -1,0 +1,87 @@
+# SMS Spam Review
+
+Сервис предварительной фильтрации англоязычных SMS для модератора.
+Подозрительные сообщения отмечаются для проверки, автоматического удаления нет.
+Польза — приоритизация ручного просмотра; снижение затрат в реальном бизнесе ещё не измерялось.
+
+## Текущее состояние
+
+Готова первая роль: подготовка данных, сравнение моделей, оценка, упакованный sklearn
+Pipeline, Kafka worker, транзакционная запись предсказаний, контракты и тесты.
+Общая основа поднимает PostgreSQL, Kafka, создаёт топики и запускает worker.
+API, outbox publisher, Airflow/витрины, UI и Grafana ещё должны добавить роли 2–4.
+Это не завершённый финальный проект.
+
+```mermaid
+flowchart LR
+ UI[Streamlit: роль 4] --> API[API: роль 2]
+ API --> DB[(PostgreSQL)]
+ DB --> P[Outbox publisher: роль 2]
+ P --> K[Kafka sms.requests]
+ K --> W[ML worker: готов]
+ W --> DB
+ ETL[Airflow: роль 3] --> DB
+ DB --> G[Grafana: роль 4]
+```
+
+## Где работать
+
+Сначала прочитайте [распределение команды](docs/TEAM.md), затем
+[контракты v1](docs/CONTRACTS.md). [Данные и методология](docs/DATA.md).
+Измеренные результаты и split hashes: [evaluation.json](reports/evaluation.json).
+Модель и её версия: [manifest.json](models/manifest.json).
+Выполненные и ожидающие проверки: [VALIDATION.md](docs/VALIDATION.md).
+
+| Путь | Содержимое |
+| --- | --- |
+| training/ | скачивание, аудит, split, сравнение, выбор порога, экспорт |
+| ml/ | общий загрузчик и инференс Pipeline |
+| models/ | начальная модель для запуска без обучения |
+| services/worker/ | Kafka consumer, DB commit перед offset commit, Dockerfile |
+| contracts/ | проверка события и JSON Schema |
+| database/ | начальная схема PostgreSQL |
+| tests/ | проверки модели, контрактов и порядка обработки |
+| sample_data/ | синтетические примеры для будущего UI |
+| docs/ | инструкции участников и ограничения |
+
+## Локальные проверки
+
+Python 3.12:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe -m ruff check .
+.\.venv\Scripts\python.exe -m ruff format --check .
+docker compose config -q
+```
+
+Обучение не требуется для инференса. Для воспроизведения эксперимента:
+`python -m training.train`. Окружение должно соответствовать requirements.txt.
+
+## Docker
+
+```powershell
+docker compose up -d --build
+docker compose ps
+docker compose logs --tail 50 worker
+```
+
+Демонстрационные credentials PostgreSQL: sms/sms_local_password, база sms.
+Из контейнеров: postgres:5432, kafka:9092. С компьютера: localhost:5433 и localhost:9094.
+Worker metrics: http://localhost:8001/metrics . Без publisher/API поток пустой — это ожидаемо.
+Для изменения локальных настроек используйте .env.example как образец .env.
+Изменение credentials не меняет уже созданную PostgreSQL volume.
+
+Остановка с сохранением данных: `docker compose down`.
+`docker compose down -v` удаляет данные этого проекта; использовать только для явного сброса.
+Образы и volumes других проектов не удалять.
+
+## Проверки и ограничения
+
+Unit-тесты не заменяют интеграцию с живыми Kafka/PostgreSQL. Доступность зависимостей,
+перезапуск worker/брокера/БД и чистый Docker build нужно подтвердить на работающем Docker.
+Один брокер и локальные volumes не являются высокодоступным production-кластером.
+Пустая очередь не доказывает правильность модели; качество описано отдельно в DATA.md.
+Источник данных: UCI SMS Spam Collection, Almeida и Hidalgo, CC BY 4.0, DOI 10.24432/C5CC84.

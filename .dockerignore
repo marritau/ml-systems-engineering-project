@@ -1,0 +1,7 @@
+.git
+.venv
+data
+logs
+**/__pycache__
+.pytest_cache
+final-project-planning
