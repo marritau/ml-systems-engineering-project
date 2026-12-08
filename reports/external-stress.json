@@ -1,0 +1,154 @@
+{
+  "protocol": "UCI-only frozen model; deduplicated IMC English reported spam; all UCI splits excluded",
+  "model_version": "sms-v1-bc2add0f7838",
+  "model_sha256": "bc2add0f78380856288d6399f071a4839ffddd02949d94201735f901f9873609",
+  "threshold": 0.48999999999999977,
+  "source_audit": {
+    "url": "https://raw.githubusercontent.com/reportsmishing/Smishing-Dataset-IMC25/a6175560b57387199871e51fbef6bc523d2516b4/dataset/final_dataset_output.csv",
+    "revision": "a6175560b57387199871e51fbef6bc523d2516b4",
+    "sha256": "1bbd1e9e82c3ea023112207b80da268a5c4a07d2353c2b0898360ab037fa9a64",
+    "raw_rows": 33869,
+    "languages": {
+      "Portuguese": 280,
+      "Dutch": 1945,
+      "Spanish": 4639,
+      "English": 22078,
+      "French": 1163,
+      "Romanian": 32,
+      "German": 810,
+      "Italian": 669,
+      "Russian": 10,
+      "Unknown": 17,
+      "Chinese": 45,
+      "Greek": 84,
+      "Bengali": 6,
+      "Ukrainian": 6,
+      "Croatian": 5,
+      "Danish": 111,
+      "Malay": 152,
+      "Turkish": 95,
+      "Czech": 72,
+      "Norwegian": 35,
+      "Hindi": 175,
+      "Korean": 30,
+      "Polish": 133,
+      "Serbian": 6,
+      "Arabic": 58,
+      "Catalan": 31,
+      "Japanese": 257,
+      "Indonesian": 347,
+      "Hungarian": 24,
+      "Uzbek": 1,
+      "Thai": 65,
+      "Swahili": 30,
+      "Tagalog": 79,
+      "Urdu": 75,
+      "Javanese": 6,
+      "Igbo": 7,
+      "Estonian": 10,
+      "Latvian": 9,
+      "Persian": 8,
+      "Icelandic": 4,
+      "Gujarati": 5,
+      "Finnish": 14,
+      "Swedish": 56,
+      "Slovenian": 14,
+      "Hebrew": 8,
+      "Sinhala": 3,
+      "Lithuanian": 3,
+      "Bulgarian": 2,
+      "Slovak": 4,
+      "Punjabi": 3,
+      "Vietnamese": 1,
+      "Mixed (Dutch/French)": 1,
+      "Zulu": 4,
+      "Kannada": 10,
+      "Maltese": 2,
+      "Albanian": 3,
+      "Welsh": 1,
+      "Afrikaans": 6,
+      "unknown": 21,
+      "Divehi": 2,
+      "Yoruba": 1,
+      "nl_fr": 1,
+      "Telugu": 2,
+      "Tamil": 2,
+      "Filipino": 4,
+      "Mongolian": 1,
+      "Kinyarwanda": 3,
+      "": 81,
+      "Ganda": 1,
+      "Marathi": 1
+    },
+    "selected_english_rows": 22077,
+    "label_mapping": "All selected reported smishing/spam messages -> spam; no ham supplied",
+    "collection_dates": "Historical mixed dates; publication year 2025 is not collection year",
+    "eligible_rows": 22077,
+    "overlapping_uci_text_groups_removed": 0,
+    "independent_unique_texts": 15530
+  },
+  "total": 15530,
+  "detected": 9229,
+  "missed": 6301,
+  "recall": 0.5942691564713458,
+  "false_negative_rate": 0.4057308435286542,
+  "recall_wilson_95": [
+    0.5865239961707671,
+    0.6019676919774581
+  ],
+  "by_reported_category": {
+    "wrong number": {
+      "total": 222,
+      "detected": 9,
+      "recall": 0.04054054054054054
+    },
+    "banking": {
+      "total": 6442,
+      "detected": 4482,
+      "recall": 0.6957466625271654
+    },
+    "others": {
+      "total": 3687,
+      "detected": 1695,
+      "recall": 0.4597233523189585
+    },
+    "delivery": {
+      "total": 1237,
+      "detected": 612,
+      "recall": 0.49474535165723527
+    },
+    "hey mum/dad": {
+      "total": 55,
+      "detected": 3,
+      "recall": 0.05454545454545454
+    },
+    "spam": {
+      "total": 1176,
+      "detected": 572,
+      "recall": 0.48639455782312924
+    },
+    "government": {
+      "total": 1332,
+      "detected": 779,
+      "recall": 0.5848348348348348
+    },
+    "telecom": {
+      "total": 1379,
+      "detected": 1077,
+      "recall": 0.7810007251631617
+    }
+  },
+  "unavailable_metrics": [
+    "precision",
+    "false_positive_rate",
+    "accuracy",
+    "ROC-AUC"
+  ],
+  "limitations": [
+    "No ham class: cannot evaluate false alarms or full classifier quality",
+    "User-reported labels and OCR may contain errors",
+    "Near-duplicate campaign templates remain correlated; Wilson interval is descriptive, not campaign-independent uncertainty",
+    "No threshold/model tuning on this external evaluation; further development requires a new holdout",
+    "Publication 2025 does not mean all messages collected in 2025"
+  ]
+}

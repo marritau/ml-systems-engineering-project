@@ -22,9 +22,10 @@ from sklearn.metrics import (
     precision_score,
     recall_score,
 )
-from sklearn.model_selection import train_test_split
+from sklearn.model_selection import train_test_split, StratifiedGroupKFold
 from sklearn.naive_bayes import MultinomialNB
 from sklearn.pipeline import Pipeline
+from training.datasets import merge_rows, load_super, template_key, SUPER_URL, SUPER_SHA256
 
 URL = "https://archive.ics.uci.edu/static/public/228/sms+spam+collection.zip"
 CHECKSUM = "7d039a24a6083ed9ef0f806ebad56bbb976e3aeb8de05669173bfdc4996c239d"
@@ -61,15 +62,31 @@ def metrics(y, scores, threshold):
     }
 
 
-def train(source):
-    if hashlib.sha256(source).hexdigest() != CHECKSUM:
-        raise ValueError("Source checksum mismatch")
-    rows, clean = parse(source)
+def train(source, dataset="uci"):
+    source_info = None
+    conflict_info = {"conflicting_text_groups_removed": 0, "conflicting_rows_removed": 0}
+    if dataset == "super_sms":
+        rows, source_info = load_super(source)
+        clean, conflict_info = merge_rows(rows)
+    else:
+        if hashlib.sha256(source).hexdigest() != CHECKSUM:
+            raise ValueError("Source checksum mismatch")
+        rows, clean = parse(source)
     texts = np.array([r[1] for r in clean])
     y = np.array([int(r[0] == "spam") for r in clean])
     indices = np.arange(len(clean))
-    tr, rest = train_test_split(indices, test_size=0.4, random_state=42, stratify=y)
-    va, te = train_test_split(rest, test_size=0.5, random_state=42, stratify=y[rest])
+    groups = [template_key(t) for t in texts]
+    if dataset == "super_sms":
+        folds = [
+            test
+            for _, test in StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=42).split(
+                indices, y, groups
+            )
+        ]
+        tr, va, te = np.concatenate(folds[:3]), folds[3], folds[4]
+    else:
+        tr, rest = train_test_split(indices, test_size=0.4, random_state=42, stratify=y)
+        va, te = train_test_split(rest, test_size=0.5, random_state=42, stratify=y[rest])
     results = {}
     candidates = []
     for name, classifier in [
@@ -102,17 +119,43 @@ def train(source):
         if eligible:
             candidates.append((m["recall"], m["precision"], name, t, pipe))
     if not candidates:
-        raise ValueError("No candidate passed validation quality gate")
+        destination = ROOT / "reports" / dataset
+        destination.mkdir(parents=True, exist_ok=True)
+        (destination / "rejected.json").write_text(
+            json.dumps(
+                {
+                    "candidates": results,
+                    "source_audit": source_info,
+                    "reason": "No candidate passed validation quality gate; no model exported",
+                },
+                indent=2,
+            )
+        )
+        raise ValueError("No candidate passed validation quality gate; see rejection report")
     _, _, name, threshold, pipe = max(candidates, key=lambda x: x[:3])
     report = {
-        "source": URL,
-        "source_sha256": CHECKSUM,
-        "parser": "label TAB raw text; no CSV quote interpretation",
+        "dataset": dataset,
+        "additional_source": source_info,
+        "merge_audit": conflict_info,
+        "source": SUPER_URL if dataset == "super_sms" else URL,
+        "source_sha256": SUPER_SHA256 if dataset == "super_sms" else CHECKSUM,
+        "parser": "Audited Super SMS CSV with mixed-encoding repair"
+        if dataset == "super_sms"
+        else "label TAB raw text; no CSV quote interpretation",
         "raw_rows": len(rows),
         "raw_classes": dict(collections.Counter(r[0] for r in rows)),
         "exact_duplicates": len(rows) - len(set(map(tuple, rows))),
         "normalized_unique": len(clean),
         "seed": 42,
+        "split_protocol": "StratifiedGroupKFold: fixed URL/email/number template groups, folds 0-2 train, 3 validation, 4 test"
+        if dataset == "super_sms"
+        else "Stratified random split after normalized exact dedup",
+        "template_group_hashes": {
+            n: sorted({hashlib.sha256(groups[i].encode()).hexdigest() for i in ids})
+            for n, ids in [("train", tr), ("validation", va), ("test", te)]
+        }
+        if dataset == "super_sms"
+        else None,
         "split_sizes": {"train": len(tr), "validation": len(va), "test": len(te)},
         "split_hashes": {
             n: [hashlib.sha256(key(texts[i]).encode()).hexdigest() for i in ids]
@@ -123,26 +166,40 @@ def train(source):
         "test": metrics(y[te], pipe.predict_proba(texts[te])[:, 1], threshold),
         "limitations": [
             "Historical English SMS, not current production data",
-            "Exact normalized deduplication does not remove all similar templates",
-            "No timestamps: stratified split, not temporal validation",
+            "Super SMS historical multi-source corpus; row source and timestamps unavailable"
+            if dataset == "super_sms"
+            else "UCI only",
+            "Template grouping is heuristic, not a guarantee of campaign independence",
+            "No timestamps: split is not temporal validation",
             "Test is reported after validation selection; no threshold tuning on test",
         ],
     }
     models = ROOT / "models"
-    models.mkdir(exist_ok=True)
     reports = ROOT / "reports"
-    reports.mkdir(exist_ok=True)
+    if dataset != "uci":
+        models = models / dataset
+        reports = reports / dataset
+    models.mkdir(parents=True, exist_ok=True)
+    reports.mkdir(parents=True, exist_ok=True)
     joblib.dump(pipe, models / "pipeline.joblib", compress=3)
     digest = hashlib.sha256((models / "pipeline.joblib").read_bytes()).hexdigest()
     manifest = {
+        "dataset": dataset,
+        "usage": "experimental" if dataset != "uci" else "baseline",
         "model_version": "sms-v1-" + digest[:12],
         "sha256": digest,
         "sklearn_version": sklearn.__version__,
         "threshold": float(threshold),
-        "source_sha256": CHECKSUM,
+        "source_sha256": SUPER_SHA256 if dataset == "super_sms" else CHECKSUM,
         "selected": name,
         "classes": ["ham", "spam"],
     }
+    report["test_acceptance_passed"] = (
+        report["test"]["precision"] >= 0.9
+        and report["test"]["recall"] >= 0.85
+        and report["test"]["fpr"] <= 0.02
+    )
+    manifest["test_acceptance_passed"] = report["test_acceptance_passed"]
     (models / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     (reports / "evaluation.json").write_text(json.dumps(report, indent=2) + "\n")
     print(
@@ -155,12 +212,25 @@ def train(source):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--source", type=Path)
+    parser.add_argument("--dataset", choices=["uci", "super_sms"], default="uci")
+    parser.add_argument(
+        "--experimental",
+        action="store_true",
+        help="Acknowledge source bias of the mixed-source dataset",
+    )
     args = parser.parse_args()
+    if args.dataset != "uci" and not args.experimental:
+        parser.error(
+            "Alternative training is experimental; add --experimental after reading docs/DATASETS.md"
+        )
     if args.source:
         raw = args.source.read_bytes()
+    elif args.dataset == "super_sms":
+        with urllib.request.urlopen(SUPER_URL, timeout=60) as response:
+            raw = response.read()
     else:
         with urllib.request.urlopen(URL, timeout=60) as response:
             archive = response.read()
         with zipfile.ZipFile(io.BytesIO(archive)) as z:
             raw = z.read("SMSSpamCollection")
-    train(raw)
+    train(raw, args.dataset)

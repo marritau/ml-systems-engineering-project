@@ -56,7 +56,7 @@ services:
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-sms}:${POSTGRES_PASSWORD:-sms_local_password}@postgres:5432/${POSTGRES_DB:-sms}
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
-      MODEL_DIR: /app/models
+      MODEL_DIR: /app/models/${MODEL_VARIANT:-.}
     ports: ["127.0.0.1:8001:8001"]
     volumes: ["worker-logs:/app/logs"]
     depends_on:

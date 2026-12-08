@@ -1,0 +1,58 @@
+{
+  "protocol": "Frozen thresholds; Super SMS grouped test minus all normalized UCI texts; neither model refitted",
+  "source_sha256": "ba825b468b59fb229cc56c15a6c2d14d593a88051d54ea2f402166bf2ab894d3",
+  "rows": 12534,
+  "ham": 7402,
+  "spam": 5132,
+  "models": {
+    "uci": {
+      "version": "sms-v1-bc2add0f7838",
+      "sha256": "bc2add0f78380856288d6399f071a4839ffddd02949d94201735f901f9873609",
+      "threshold": 0.48999999999999977,
+      "metrics": {
+        "precision": 0.9684594953519257,
+        "recall": 0.568394388152767,
+        "f1": 0.7163555992141454,
+        "average_precision": 0.9446230990411599,
+        "fpr": 0.012834369089435287,
+        "confusion_matrix": [
+          [
+            7307,
+            95
+          ],
+          [
+            2215,
+            2917
+          ]
+        ]
+      }
+    },
+    "super_sms": {
+      "version": "sms-v1-87fa06019408",
+      "sha256": "87fa060194089ee06fea3c9edc8911d78d77717021264b3359ff0a206fb8fea8",
+      "threshold": 0.4199999999999998,
+      "metrics": {
+        "precision": 0.9688820591625048,
+        "recall": 0.9828526890101325,
+        "f1": 0.975817372799381,
+        "average_precision": 0.9959166590563502,
+        "fpr": 0.021885976763037017,
+        "confusion_matrix": [
+          [
+            7240,
+            162
+          ],
+          [
+            88,
+            5044
+          ]
+        ]
+      }
+    }
+  },
+  "limitations": [
+    "Original UCI may contain near-templates of common holdout; exclusion is normalized exact only",
+    "Source/year identifiers are absent; this is not a temporal test",
+    "Evaluation is not a reason to retune thresholds on the test"
+  ]
+}

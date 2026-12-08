@@ -28,6 +28,11 @@ flowchart LR
 
 Сначала прочитайте [распределение команды](docs/TEAM.md), затем
 [контракты v1](docs/CONTRACTS.md). [Данные и методология](docs/DATA.md).
+[Выбор UCI или Super SMS и внешняя проверка IMC](docs/DATASETS.md).
+Основная модель проверена отдельно на независимых сообщениях IMC: Recall 59.43%
+против 95.31% на исходном test UCI. Это ограничение переносимости, а не доказательство
+качества на современном потоке. Отдельный Super SMS-кандидат повышает обнаружение
+на общем holdout, но превышает ориентир ложных срабатываний; default не изменён.
 Измеренные результаты и split hashes: [evaluation.json](reports/evaluation.json).
 Модель и её версия: [manifest.json](models/manifest.json).
 Выполненные и ожидающие проверки: [VALIDATION.md](docs/VALIDATION.md).

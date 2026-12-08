@@ -1,5 +1,8 @@
 # Данные и оценка
 
+Этот документ описывает исходный вариант uci. Дополнительный вариант super_sms,
+его ограничения и команды выбора описаны в DATASETS.md; результаты разделены по каталогам.
+
 Источник: https://archive.ics.uci.edu/dataset/228/sms+spam+collection
 Almeida, T. & Hidalgo, J. (2011). SMS Spam Collection. DOI: 10.24432/C5CC84.
 Карточка UCI указывает CC BY 4.0: https://creativecommons.org/licenses/by/4.0/ .

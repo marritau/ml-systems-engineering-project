@@ -85,3 +85,30 @@ def test_splits_disjoint():
     splits = [set(report["split_hashes"][s]) for s in ["train", "validation", "test"]]
     assert not (splits[0] & splits[1] or splits[0] & splits[2] or splits[1] & splits[2])
     assert sum(map(len, splits)) == report["normalized_unique"]
+
+
+def test_merged_conflicts_are_removed():
+    from training.datasets import merge_rows
+
+    clean, audit = merge_rows([("ham", "Hello"), ("spam", "HELLO"), ("spam", "Win now")])
+    assert clean == [("spam", "Win now")]
+    assert audit["conflicting_text_groups_removed"] == 1
+    assert audit["conflicting_rows_removed"] == 2
+
+
+def test_imc_checksum_rejected():
+    from training.datasets import load_imc
+
+    with pytest.raises(ValueError, match="checksum"):
+        load_imc(b"invalid")
+
+
+def test_imc_language_and_label_filter(monkeypatch):
+    import hashlib
+    from training import datasets
+
+    raw = b"language,scam_type,text\nEnglish,banking,Account warning\nFrench,spam,Bonjour\nEnglish,,Unknown\n"
+    monkeypatch.setattr(datasets, "IMC_SHA256", hashlib.sha256(raw).hexdigest())
+    rows, audit = datasets.load_imc(raw)
+    assert rows == [("spam", "Account warning")]
+    assert audit["raw_rows"] == 3

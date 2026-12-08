@@ -1,0 +1,15 @@
+{
+  "dataset": "super_sms",
+  "usage": "experimental",
+  "model_version": "sms-v1-87fa06019408",
+  "sha256": "87fa060194089ee06fea3c9edc8911d78d77717021264b3359ff0a206fb8fea8",
+  "sklearn_version": "1.5.2",
+  "threshold": 0.4199999999999998,
+  "source_sha256": "ba825b468b59fb229cc56c15a6c2d14d593a88051d54ea2f402166bf2ab894d3",
+  "selected": "logistic",
+  "classes": [
+    "ham",
+    "spam"
+  ],
+  "test_acceptance_passed": false
+}
