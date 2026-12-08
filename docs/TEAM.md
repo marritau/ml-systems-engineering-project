@@ -5,7 +5,7 @@
 
 | Роль | Каталоги и ответственность | Состояние |
 | --- | --- | --- |
-| 1 — ML | training/, ml/, models/, services/worker/, reports/ | реализовано; Docker-интеграция ожидает проверки |
+| 1 — ML | training/, ml/, models/, services/worker/, reports/ | реализовано; восемь сценариев Docker-интеграции проверены |
 | 2 — backend | services/api/, services/publisher/, database/, contracts/ | схема/контракт готовы, API/outbox publisher нужно написать |
 | 3 — инфраструктура и ETL | docker-compose.yml, dags/, analytics/ | основа PostgreSQL/Kafka/worker готова; Airflow/витрины нужно добавить |
 | 4 — UI и мониторинг | services/ui/, monitoring/, docs/one-pager | нужно реализовать Streamlit, Prometheus/Grafana, PDF |

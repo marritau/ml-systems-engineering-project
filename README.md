@@ -80,8 +80,9 @@ Worker metrics: http://localhost:8001/metrics . Без publisher/API поток 
 
 ## Проверки и ограничения
 
-Unit-тесты не заменяют интеграцию с живыми Kafka/PostgreSQL. Доступность зависимостей,
-перезапуск worker/брокера/БД и чистый Docker build нужно подтвердить на работающем Docker.
+Проверены Linux Docker build, работа с живыми Kafka/PostgreSQL, пакет из 100 сообщений,
+повторная доставка, dead-letter и восстановление после остановки worker/брокера/БД.
+Команды воспроизведения и границы проверок приведены в docs/VALIDATION.md.
 Один брокер и локальные volumes не являются высокодоступным production-кластером.
 Пустая очередь не доказывает правильность модели; качество описано отдельно в DATA.md.
 Источник данных: UCI SMS Spam Collection, Almeida и Hidalgo, CC BY 4.0, DOI 10.24432/C5CC84.

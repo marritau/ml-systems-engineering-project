@@ -4,4 +4,4 @@ data
 logs
 **/__pycache__
 .pytest_cache
-final-project-planning
+.ruff_cache
