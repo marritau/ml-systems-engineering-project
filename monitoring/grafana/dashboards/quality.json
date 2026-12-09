@@ -1,0 +1,95 @@
+{
+  "annotations": {"list": []},
+  "editable": false,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "links": [],
+  "panels": [
+    {
+      "gridPos": {"h": 4, "w": 24, "x": 0, "y": 0},
+      "id": 1,
+      "options": {
+        "mode": "markdown",
+        "content": "Качество считается только по сообщениям, которые модератор разметил. Precision = TP / (TP + FP), recall = TP / (TP + FN), coverage = размеченные / предсказания. Если знаменатель равен нулю, в таблице NULL, а не 0. Это не качество на всём входящем потоке и не результат офлайн-теста модели."
+      },
+      "title": "Что измеряется",
+      "type": "text"
+    },
+    {
+      "datasource": {"type": "postgres", "uid": "postgres"},
+      "fieldConfig": {"defaults": {"unit": "percentunit", "min": 0, "max": 1, "custom": {"drawStyle": "line", "lineWidth": 2, "spanNulls": false}}, "overrides": []},
+      "gridPos": {"h": 8, "w": 24, "x": 0, "y": 4},
+      "id": 2,
+      "options": {"legend": {"displayMode": "list", "placement": "bottom", "showLegend": true}, "tooltip": {"mode": "multi"}},
+      "targets": [{
+        "datasource": {"type": "postgres", "uid": "postgres"},
+        "editorMode": "code",
+        "format": "time_series",
+        "rawQuery": true,
+        "rawSql": "SELECT period_start AS \"time\", precision, recall, feedback_coverage FROM mart_review_quality WHERE $__timeFilter(period_start) ORDER BY 1",
+        "refId": "A"
+      }],
+      "title": "Precision, recall и coverage по суткам",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {"type": "postgres", "uid": "postgres"},
+      "fieldConfig": {"defaults": {}, "overrides": []},
+      "gridPos": {"h": 8, "w": 24, "x": 0, "y": 12},
+      "id": 3,
+      "options": {"showHeader": true, "cellHeight": "sm"},
+      "targets": [{
+        "datasource": {"type": "postgres", "uid": "postgres"},
+        "editorMode": "code",
+        "format": "table",
+        "rawQuery": true,
+        "rawSql": "SELECT period_start, model_version, prediction_count, labeled_count, tp, fp, tn, fn, precision, recall, feedback_coverage FROM mart_review_quality ORDER BY period_start DESC LIMIT 31",
+        "refId": "A"
+      }],
+      "title": "Разбор обратной связи",
+      "type": "table"
+    },
+    {
+      "datasource": {"type": "postgres", "uid": "postgres"},
+      "fieldConfig": {"defaults": {"custom": {"drawStyle": "bars", "fillOpacity": 60, "lineWidth": 1}}, "overrides": []},
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 20},
+      "id": 4,
+      "options": {"legend": {"displayMode": "list", "placement": "bottom", "showLegend": true}, "tooltip": {"mode": "multi"}},
+      "targets": [{
+        "datasource": {"type": "postgres", "uid": "postgres"},
+        "editorMode": "code",
+        "format": "time_series",
+        "rawQuery": true,
+        "rawSql": "SELECT hour_utc AS \"time\", SUM(message_count)::float AS messages, SUM(url_like_count)::float AS url_like, AVG(avg_char_length)::float AS avg_chars FROM mart_hourly_text_features WHERE $__timeFilter(hour_utc) GROUP BY 1 ORDER BY 1",
+        "refId": "A"
+      }],
+      "title": "Длина и URL-подобные тексты",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {"type": "postgres", "uid": "postgres"},
+      "fieldConfig": {"defaults": {}, "overrides": []},
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 20},
+      "id": 5,
+      "options": {"showHeader": true, "cellHeight": "sm"},
+      "targets": [{
+        "datasource": {"type": "postgres", "uid": "postgres"},
+        "editorMode": "code",
+        "format": "table",
+        "rawQuery": true,
+        "rawSql": "SELECT snapshot_at, queued_count, failed_count, completed_count, oldest_queued_age_seconds, unpublished_outbox_count, oldest_unpublished_age_seconds FROM mart_queue_snapshot ORDER BY snapshot_at DESC LIMIT 10",
+        "refId": "A"
+      }],
+      "title": "Свежесть среза очереди",
+      "type": "table"
+    }
+  ],
+  "schemaVersion": 39,
+  "tags": ["sms"],
+  "templating": {"list": []},
+  "time": {"from": "now-7d", "to": "now"},
+  "timezone": "utc",
+  "title": "SMS quality",
+  "uid": "sms-quality",
+  "version": 1
+}

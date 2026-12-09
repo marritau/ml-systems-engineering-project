@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="210" viewBox="0 0 980 210" role="img" aria-label="Архитектура SMS Spam Review">
+  <style>
+    .box { fill: #f4f8fb; stroke: #145c94; stroke-width: 1.4; }
+    .store { fill: #edf7f4; stroke: #168b79; stroke-width: 1.4; }
+    .label { font: 13px Arial, sans-serif; fill: #1c2430; }
+    .small { font: 11px Arial, sans-serif; fill: #3d4a57; }
+    .arrow { stroke: #5c6b78; stroke-width: 1.4; fill: none; marker-end: url(#arrow); }
+  </style>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto">
+      <path d="M0,0 L7,3 L0,6" fill="#5c6b78"/>
+    </marker>
+  </defs>
+  <rect class="box" x="16" y="28" width="110" height="44" rx="6"/>
+  <text class="label" x="71" y="55" text-anchor="middle">Streamlit</text>
+  <rect class="box" x="156" y="28" width="100" height="44" rx="6"/>
+  <text class="label" x="206" y="55" text-anchor="middle">FastAPI</text>
+  <rect class="store" x="286" y="28" width="120" height="44" rx="6"/>
+  <text class="label" x="346" y="48" text-anchor="middle">PostgreSQL</text>
+  <text class="small" x="346" y="64" text-anchor="middle">requests + outbox</text>
+  <rect class="box" x="436" y="28" width="110" height="44" rx="6"/>
+  <text class="label" x="491" y="55" text-anchor="middle">Publisher</text>
+  <rect class="box" x="576" y="28" width="90" height="44" rx="6"/>
+  <text class="label" x="621" y="55" text-anchor="middle">Kafka</text>
+  <rect class="box" x="696" y="28" width="120" height="44" rx="6"/>
+  <text class="label" x="756" y="48" text-anchor="middle">ML worker</text>
+  <text class="small" x="756" y="64" text-anchor="middle">sklearn Pipeline</text>
+  <path class="arrow" d="M126 50 H156"/>
+  <path class="arrow" d="M256 50 H286"/>
+  <path class="arrow" d="M406 50 H436"/>
+  <path class="arrow" d="M546 50 H576"/>
+  <path class="arrow" d="M666 50 H696"/>
+  <path class="arrow" d="M756 72 V108 H346 V72"/>
+  <rect class="box" x="16" y="136" width="110" height="44" rx="6"/>
+  <text class="label" x="71" y="163" text-anchor="middle">Airflow</text>
+  <rect class="store" x="156" y="136" width="130" height="44" rx="6"/>
+  <text class="label" x="221" y="156" text-anchor="middle">Витрины</text>
+  <text class="small" x="221" y="172" text-anchor="middle">каждые 5 минут</text>
+  <rect class="box" x="316" y="136" width="120" height="44" rx="6"/>
+  <text class="label" x="376" y="163" text-anchor="middle">Prometheus</text>
+  <rect class="box" x="466" y="136" width="110" height="44" rx="6"/>
+  <text class="label" x="521" y="163" text-anchor="middle">Grafana</text>
+  <path class="arrow" d="M126 158 H156"/>
+  <path class="arrow" d="M286 158 H316"/>
+  <path class="arrow" d="M436 158 H466"/>
+  <text class="small" x="700" y="162">Логи API, publisher и worker</text>
+  <text class="small" x="700" y="178">пишутся в файлы с ротацией.</text>
+</svg>

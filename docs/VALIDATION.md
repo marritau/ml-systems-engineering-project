@@ -88,3 +88,17 @@ consumer читает с подтверждённого offset. Без Compose
 Имена топиков меняются согласованно в настройках worker и kafka-init в Compose.
 
 Формулы витрин и повтор среза без дублей: `tests/test_analytics.py` и [ANALYTICS.md](ANALYTICS.md).
+
+## Интерфейс, мониторинг и сквозной путь
+
+09.12.2026 стенд поднят командой `docker compose up -d --build`. Grafana с хоста слушает http://localhost:3002, Prometheus http://localhost:9095: порты 3000, 3001 и 9090 на этой машине уже были заняты другими контейнерами. Внутри сети Compose адреса прежние: grafana:3000 и prometheus:9090.
+
+Живой путь `SMS_E2E=1 pytest tests/e2e/test_live_api.py`: 4 теста прошли. Проверены приём, повтор того же ключа, конфликт 409, запись предсказания, feedback, фильтр истории, пакет из примера CSV, OpenAPI, метрики API, запрос Prometheus и оба дашборда Grafana. Источник PostgreSQL в Grafana отвечает `Database Connection OK`. В Grafana 11 тип этого источника называется `grafana-postgresql-datasource`, uid остаётся `postgres`.
+
+Интервал группы алертов — 10 секунд: планировщик Grafana 11 не принимает 15 секунд. После старта оба правила были Normal: очередь не старше 60 секунд, успешный ETL свежее 10 минут.
+
+В браузере на http://localhost:8501 пример «подозрительного» SMS получил метку spam, score 0.9749, версию `sms-v1-bc2add0f7838`. Обратная связь сохранилась, повтор ключа с другим текстом записан в лог API как `conflict`. Фильтр истории по spam показал 3 из 3. Аналитика прочитала витрины: очередь 0, outbox 0, precision пустая, потому что на срезе не было знаменателя. Текст сообщения в `api.log`, `publisher.log` и `worker.log` не найден.
+
+Замер `python scripts/measure_e2e.py --count 100 --rate 1` в 20:00 UTC: принято 100, завершено 100, failed 0. End-to-end `predicted_at - submitted_at`: p50 262.8 мс, p95 491.5 мс, максимум 523.6 мс. Завершено 1.01 запроса в секунду на интервале от первого `submitted_at` до последнего `predicted_at`. После последнего приёма очередь опустела за 0.10 с. Хост: macOS 26.2 arm64, 10 ядер, 16 ГБ. Снимок `docker stats` сразу после отправки: Kafka около 96% CPU и 433 МиБ, worker 86 МиБ, API 49 МиБ. Лимит памяти Docker на машине 7.75 ГиБ. Цель p95 ≤ 5 с при 1 запросе/с выполнена на этом прогоне. Это не промышленный SLA. Числа лежат в `reports/e2e-benchmark.json`.
+
+Повторная остановка PostgreSQL, Kafka и worker в этом прогоне не запускалась. Предыдущий результат с `SMS_INTEGRATION=1` и `SMS_FAILURE_TESTS=1` — 48 passed — остаётся в разделе выше и относится к коду до интерфейса и Grafana.

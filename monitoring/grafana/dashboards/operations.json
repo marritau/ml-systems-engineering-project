@@ -1,0 +1,176 @@
+{
+  "annotations": {"list": []},
+  "editable": false,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "links": [],
+  "liveNow": false,
+  "panels": [
+    {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {
+        "defaults": {"unit": "short", "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "red", "value": 1}]}},
+        "overrides": []
+      },
+      "gridPos": {"h": 4, "w": 6, "x": 0, "y": 0},
+      "id": 1,
+      "options": {"colorMode": "value", "graphMode": "none", "justifyMode": "auto", "reduceOptions": {"calcs": ["lastNotNull"]}, "textMode": "auto"},
+      "targets": [{"datasource": {"type": "prometheus", "uid": "prometheus"}, "expr": "sms_queue_depth", "instant": true, "refId": "A"}],
+      "title": "В очереди",
+      "type": "stat"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "orange", "value": 30}, {"color": "red", "value": 60}]}
+        },
+        "overrides": []
+      },
+      "gridPos": {"h": 4, "w": 6, "x": 6, "y": 0},
+      "id": 2,
+      "options": {"colorMode": "value", "graphMode": "none", "justifyMode": "auto", "reduceOptions": {"calcs": ["lastNotNull"]}, "textMode": "auto"},
+      "targets": [{"datasource": {"type": "prometheus", "uid": "prometheus"}, "expr": "sms_backlog_oldest_age_seconds", "instant": true, "refId": "A"}],
+      "title": "Возраст старейшего backlog",
+      "type": "stat"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "mappings": [{"type": "range", "options": {"from": 90000, "to": 1000000, "result": {"text": "нет успешного ETL", "color": "red", "index": 0}}}],
+          "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "orange", "value": 300}, {"color": "red", "value": 600}]}
+        },
+        "overrides": []
+      },
+      "gridPos": {"h": 4, "w": 6, "x": 12, "y": 0},
+      "id": 3,
+      "options": {"colorMode": "value", "graphMode": "none", "justifyMode": "auto", "reduceOptions": {"calcs": ["lastNotNull"]}, "textMode": "auto"},
+      "targets": [{"datasource": {"type": "prometheus", "uid": "prometheus"}, "expr": "sms_etl_success_age_seconds", "instant": true, "refId": "A"}],
+      "title": "Возраст успешного ETL",
+      "type": "stat"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []},
+      "gridPos": {"h": 4, "w": 6, "x": 18, "y": 0},
+      "id": 4,
+      "options": {"colorMode": "value", "graphMode": "none", "justifyMode": "auto", "reduceOptions": {"calcs": ["lastNotNull"]}, "textMode": "auto"},
+      "targets": [{"datasource": {"type": "prometheus", "uid": "prometheus"}, "expr": "sms_outbox_unpublished", "instant": true, "refId": "A"}],
+      "title": "Не опубликован outbox",
+      "type": "stat"
+    },
+    {
+      "datasource": {"type": "postgres", "uid": "postgres"},
+      "fieldConfig": {"defaults": {"color": {"mode": "palette-classic"}, "custom": {"drawStyle": "line", "fillOpacity": 15, "lineWidth": 2, "showPoints": "auto", "spanNulls": true}}, "overrides": []},
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 4},
+      "id": 5,
+      "options": {"legend": {"displayMode": "list", "placement": "bottom", "showLegend": true}, "tooltip": {"mode": "multi"}},
+      "targets": [{
+        "datasource": {"type": "postgres", "uid": "postgres"},
+        "editorMode": "code",
+        "format": "time_series",
+        "rawQuery": true,
+        "rawSql": "SELECT hour_utc AS \"time\", SUM(prediction_count)::float AS volume, SUM(flagged_count)::float AS flagged FROM mart_hourly_predictions WHERE $__timeFilter(hour_utc) GROUP BY 1 ORDER BY 1",
+        "refId": "A"
+      }],
+      "title": "Объём и число помеченных spam",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {"type": "postgres", "uid": "postgres"},
+      "fieldConfig": {"defaults": {"unit": "percentunit", "min": 0, "max": 1, "custom": {"drawStyle": "line", "fillOpacity": 10, "lineWidth": 2, "spanNulls": true}}, "overrides": []},
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 4},
+      "id": 6,
+      "options": {"legend": {"displayMode": "list", "placement": "bottom", "showLegend": true}, "tooltip": {"mode": "single"}},
+      "targets": [{
+        "datasource": {"type": "postgres", "uid": "postgres"},
+        "editorMode": "code",
+        "format": "time_series",
+        "rawQuery": true,
+        "rawSql": "SELECT hour_utc AS \"time\", SUM(flagged_count)::float / NULLIF(SUM(prediction_count), 0) AS flagged_share FROM mart_hourly_predictions WHERE $__timeFilter(hour_utc) GROUP BY 1 ORDER BY 1",
+        "refId": "A"
+      }],
+      "title": "Доля сообщений, отправленных на проверку",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"unit": "s", "custom": {"drawStyle": "line", "lineWidth": 2}}, "overrides": []},
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 12},
+      "id": 7,
+      "options": {"legend": {"displayMode": "list", "placement": "bottom", "showLegend": true}, "tooltip": {"mode": "single"}},
+      "targets": [{
+        "datasource": {"type": "prometheus", "uid": "prometheus"},
+        "editorMode": "code",
+        "expr": "histogram_quantile(0.95, sum by (le) (rate(sms_worker_processing_seconds_bucket[5m])))",
+        "legendFormat": "worker p95",
+        "refId": "A"
+      }],
+      "title": "p95 обработки worker, включая запись",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"unit": "ops", "custom": {"drawStyle": "line", "lineWidth": 2}}, "overrides": []},
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 12},
+      "id": 8,
+      "options": {"legend": {"displayMode": "list", "placement": "bottom", "showLegend": true}, "tooltip": {"mode": "multi"}},
+      "targets": [
+        {
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "editorMode": "code",
+          "expr": "sum by (label) (rate(sms_worker_processed_total[5m]))",
+          "legendFormat": "{{label}}",
+          "refId": "A"
+        },
+        {
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "editorMode": "code",
+          "expr": "sum by (kind) (rate(sms_worker_errors_total[5m]))",
+          "legendFormat": "error {{kind}}",
+          "refId": "B"
+        }
+      ],
+      "title": "Поток worker и ошибки",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {"type": "postgres", "uid": "postgres"},
+      "fieldConfig": {"defaults": {}, "overrides": []},
+      "gridPos": {"h": 8, "w": 24, "x": 0, "y": 20},
+      "id": 9,
+      "options": {"showHeader": true, "cellHeight": "sm"},
+      "targets": [{
+        "datasource": {"type": "postgres", "uid": "postgres"},
+        "editorMode": "code",
+        "format": "table",
+        "rawQuery": true,
+        "rawSql": "SELECT started_at, completed_at, status, row_count, data_cutoff, left(coalesce(error_message, ''), 180) AS error_message FROM etl_runs ORDER BY started_at DESC LIMIT 20",
+        "refId": "A"
+      }],
+      "title": "Запуски ETL",
+      "type": "table"
+    },
+    {
+      "gridPos": {"h": 4, "w": 24, "x": 0, "y": 28},
+      "id": 10,
+      "options": {
+        "mode": "markdown",
+        "content": "Техническая доступность, свежесть витрин и качество модели — разные вещи. Очередь смотрит на ещё не завершённые запросы. ETL смотрит на `etl_runs`. Качество по обратной связи вынесено на второй дашборд и не является recall всего потока. Полный текст SMS в метрики не попадает."
+      },
+      "title": "Как читать",
+      "type": "text"
+    }
+  ],
+  "schemaVersion": 39,
+  "tags": ["sms"],
+  "templating": {"list": []},
+  "time": {"from": "now-24h", "to": "now"},
+  "timezone": "utc",
+  "title": "SMS operations",
+  "uid": "sms-operations",
+  "version": 1
+}

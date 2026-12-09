@@ -75,7 +75,9 @@ services:
       dockerfile: services/api/Dockerfile
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-sms}:${POSTGRES_PASSWORD:-sms_local_password}@postgres:5432/${POSTGRES_DB:-sms}
+      LOG_DIR: /app/logs
     ports: ["127.0.0.1:8000:8000"]
+    volumes: ["api-logs:/app/logs"]
     depends_on:
       postgres: {condition: service_healthy}
       db-migrate: {condition: service_completed_successfully}
@@ -83,7 +85,8 @@ services:
       test: ["CMD", "curl", "-f", "http://localhost:8000/health/live"]
       interval: 10s
       timeout: 5s
-      retries: 5
+      retries: 10
+      start_period: 20s
 
   publisher:
     restart: unless-stopped
@@ -93,7 +96,9 @@ services:
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-sms}:${POSTGRES_PASSWORD:-sms_local_password}@postgres:5432/${POSTGRES_DB:-sms}
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      LOG_DIR: /app/logs
     ports: ["127.0.0.1:8002:8002"]
+    volumes: ["publisher-logs:/app/logs"]
     depends_on:
       postgres: {condition: service_healthy}
       kafka-init: {condition: service_completed_successfully}
@@ -149,6 +154,7 @@ services:
         python -c "import psycopg2, analytics.refresh"
         airflow users create --username admin --password admin --firstname Admin --lastname User --role Admin --email admin@example.com \
           || airflow users list | grep -q admin
+        airflow dags trigger refresh_analytics || true
     volumes: &airflow-volumes
       - ./dags:/opt/airflow/dags:ro
       - ./analytics:/opt/airflow/analytics:ro
@@ -189,8 +195,79 @@ services:
       retries: 10
       start_period: 90s
 
+  ui:
+    restart: unless-stopped
+    build:
+      context: .
+      dockerfile: services/ui/Dockerfile
+    environment:
+      API_BASE_URL: http://api:8000
+      PUBLIC_API_URL: http://localhost:8000
+      PUBLIC_GRAFANA_URL: http://localhost:3002
+      PUBLIC_AIRFLOW_URL: http://localhost:8080
+    ports: ["127.0.0.1:8501:8501"]
+    depends_on:
+      api: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8501/_stcore/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 25s
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=7d
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports: ["127.0.0.1:9095:9090"]
+    depends_on:
+      api: {condition: service_started}
+      publisher: {condition: service_started}
+      worker: {condition: service_started}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:9090/-/ready"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_UNIFIED_ALERTING_ENABLED: "true"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_UID: sms-operations
+      POSTGRES_USER: ${POSTGRES_USER:-sms}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sms_local_password}
+      POSTGRES_DB: ${POSTGRES_DB:-sms}
+    ports: ["127.0.0.1:3002:3000"]
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    depends_on:
+      prometheus: {condition: service_healthy}
+      postgres: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/api/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
 volumes:
   postgres-data:
   kafka-data:
   worker-logs:
+  api-logs:
+  publisher-logs:
   airflow-logs:
+  grafana-data:

@@ -1,21 +1,63 @@
+"""Publish outbox rows to Kafka and mark them only after the broker confirms.
+
+A broker outage increments attempts and backs off. It does not drop an accepted
+request: max_attempts is a warning threshold, not a terminal state.
+"""
+
 import asyncio
+import json
 import logging
 import os
+from datetime import datetime, timezone
+from logging.handlers import RotatingFileHandler
+from pathlib import Path
+
 import asyncpg
 from aiokafka import AIOKafkaProducer
-from prometheus_client import Gauge, start_http_server
+from prometheus_client import Counter, Gauge, start_http_server
 
-logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger(__name__)
-
+logger = logging.getLogger("publisher")
 DSN = os.environ.get("DATABASE_URL", "postgresql://sms:sms_local_password@postgres:5432/sms")
 KAFKA_BOOTSTRAP = os.environ.get("KAFKA_BOOTSTRAP_SERVERS", "kafka:9092")
-TOPIC = "sms.requests"
-POLL_INTERVAL = 0.5
+TOPIC = os.environ.get("KAFKA_REQUESTS_TOPIC", "sms.requests")
 
 OUTBOX_LAG_SECONDS = Gauge(
-    "outbox_oldest_unpublished_seconds", "Возраст самого старого неопубликованного события"
+    "outbox_oldest_unpublished_seconds",
+    "Age of the oldest unpublished outbox row",
 )
+EVENTS = Counter("sms_publisher_events_total", "Outbox publish attempts", ["result"])
+
+
+def configure_logging():
+    logger.setLevel(logging.INFO)
+    logger.propagate = False
+    if logger.handlers:
+        return
+    directory = Path(os.environ.get("LOG_DIR", "logs"))
+    directory.mkdir(parents=True, exist_ok=True)
+    formatter = logging.Formatter("%(message)s")
+    file_handler = RotatingFileHandler(
+        directory / "publisher.log", maxBytes=2_000_000, backupCount=3, encoding="utf-8"
+    )
+    stream_handler = logging.StreamHandler()
+    file_handler.setFormatter(formatter)
+    stream_handler.setFormatter(formatter)
+    logger.addHandler(file_handler)
+    logger.addHandler(stream_handler)
+
+
+def log_event(event, **fields):
+    payload = {"ts": datetime.now(timezone.utc).isoformat(), "event": event}
+    payload.update(fields)
+    logger.info(json.dumps(payload, ensure_ascii=True))
+
+
+def payload_bytes(payload):
+    if isinstance(payload, bytes):
+        return payload
+    if isinstance(payload, str):
+        return payload.encode("utf-8")
+    return json.dumps(payload).encode("utf-8")
 
 
 async def monitor_outbox_age(pool):
@@ -23,60 +65,85 @@ async def monitor_outbox_age(pool):
         try:
             async with pool.acquire() as conn:
                 row = await conn.fetchrow(
-                    """SELECT EXTRACT(EPOCH FROM (now() - MIN(r.submitted_at))) AS age 
-                       FROM outbox o JOIN requests r USING (request_id) WHERE o.published_at IS NULL"""
+                    """SELECT EXTRACT(EPOCH FROM (now() - MIN(r.submitted_at))) AS age
+                       FROM outbox o JOIN requests r USING (request_id)
+                       WHERE o.published_at IS NULL"""
                 )
-                OUTBOX_LAG_SECONDS.set(float(row["age"]) if row and row["age"] else 0.0)
-        except Exception as e:
-            logger.error("Failed to monitor outbox age: %s", e)
+                OUTBOX_LAG_SECONDS.set(float(row["age"]) if row and row["age"] is not None else 0.0)
+        except Exception as exc:
+            log_event("outbox_age_failed", error_type=type(exc).__name__)
         await asyncio.sleep(5)
 
 
-async def main():
-    start_http_server(8002)
-    logger.info("Prometheus metrics server started on :8002")
+async def publish_batch(conn, producer):
+    rows = await conn.fetch(
+        """SELECT event_id, request_id, payload, attempts, max_attempts
+           FROM outbox
+           WHERE published_at IS NULL
+           ORDER BY event_id
+           LIMIT 100
+           FOR UPDATE SKIP LOCKED"""
+    )
+    published = 0
+    failed = 0
+    for row in rows:
+        request_id = str(row["request_id"])
+        try:
+            await producer.send_and_wait(
+                TOPIC,
+                key=request_id.encode("utf-8"),
+                value=payload_bytes(row["payload"]),
+            )
+            await conn.execute(
+                """UPDATE outbox
+                   SET published_at = now(), last_error = NULL
+                   WHERE event_id = $1""",
+                row["event_id"],
+            )
+            published += 1
+            EVENTS.labels("published").inc()
+            log_event("published", request_id=request_id)
+        except Exception as exc:
+            failed += 1
+            EVENTS.labels("error").inc()
+            await conn.execute(
+                """UPDATE outbox
+                   SET attempts = attempts + 1, last_error = $2
+                   WHERE event_id = $1""",
+                row["event_id"],
+                type(exc).__name__[:200],
+            )
+            log_event(
+                "publish_failed",
+                request_id=request_id,
+                error_type=type(exc).__name__,
+                attempts=int(row["attempts"]) + 1,
+            )
+            if int(row["attempts"]) + 1 >= int(row["max_attempts"]):
+                log_event("publish_over_threshold", request_id=request_id)
+    return published, failed
 
+
+async def main():
+    configure_logging()
+    start_http_server(8002)
+    log_event("started")
     producer = AIOKafkaProducer(bootstrap_servers=KAFKA_BOOTSTRAP, acks="all")
     await producer.start()
-    logger.info("Kafka producer started")
-
     pool = await asyncpg.create_pool(DSN, min_size=2, max_size=10)
-    logger.info("Database pool created")
-    asyncio.create_task(monitor_outbox_age(pool))
-
+    monitor = asyncio.create_task(monitor_outbox_age(pool))
+    delay = 0.5
     try:
         while True:
             async with pool.acquire() as conn:
-                rows = await conn.fetch(
-                    """SELECT event_id, request_id, payload, attempts, max_attempts 
-                       FROM outbox WHERE published_at IS NULL ORDER BY event_id LIMIT 100 FOR UPDATE SKIP LOCKED"""
-                )
-                for r in rows:
-                    if r["attempts"] >= r["max_attempts"]:
-                        logger.error("Max attempts exceeded for event_id=%s", r["event_id"])
-                        await conn.execute(
-                            "UPDATE outbox SET last_error = 'max_attempts_exceeded' WHERE event_id = $1",
-                            r["event_id"],
-                        )
-                        continue
-
-                    try:
-                        await producer.send_and_wait(
-                            TOPIC, key=str(r["request_id"]).encode(), value=r["payload"].encode()
-                        )
-                        await conn.execute(
-                            "UPDATE outbox SET published_at = now() WHERE event_id = $1",
-                            r["event_id"],
-                        )
-                    except Exception as e:
-                        logger.exception("Failed to publish event_id=%s", r["event_id"])
-                        await conn.execute(
-                            "UPDATE outbox SET attempts = attempts + 1, last_error = $2 WHERE event_id = $1",
-                            r["event_id"],
-                            str(e),
-                        )
-            await asyncio.sleep(POLL_INTERVAL)
+                published, failed = await publish_batch(conn, producer)
+            if failed and published == 0:
+                delay = min(delay * 2, 30.0)
+            else:
+                delay = 0.5
+            await asyncio.sleep(0.05 if published else delay)
     finally:
+        monitor.cancel()
         await producer.stop()
         await pool.close()
 

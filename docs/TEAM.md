@@ -10,3 +10,5 @@
 | 4 — интерфейс и мониторинг | services/ui/, monitoring/, docs/one-pager | Делает интерфейс отправки, истории и аналитики. Подключает Prometheus и Grafana: очередь, свежесть ETL и качество по обратной связи. Собирает one-pager. |
 
 Пустой знаменатель метрики — отсутствие значения, не ноль. Рядом с качеством по feedback указываются размер выборки и coverage.
+
+Интерфейс модератора — `services/ui` (http://localhost:8501). Prometheus, Grafana и алерты — `monitoring/`. Одностраничное описание — `docs/one-pager.html` и `docs/one-pager.pdf`.

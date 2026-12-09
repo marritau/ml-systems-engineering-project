@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>SMS Spam Review</title>
+<style>
+  @page { size: A4; margin: 9mm; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #fff; }
+  body { font: 10.5px/1.35 Arial, Helvetica, sans-serif; color: #1c2430; }
+  main { width: 192mm; }
+  h1 { font-size: 22px; line-height: 1.1; margin: 0; }
+  .sub { margin: 2px 0 8px; color: #145c94; font-size: 12px; }
+  h2 { font-size: 12px; margin: 7px 0 3px; color: #145c94; }
+  p, ul { margin: 0 0 4px; }
+  ul { padding-left: 16px; }
+  .cols { display: flex; gap: 12px; }
+  .col { flex: 1; min-width: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 2px 0 4px; }
+  th, td { border: 1px solid #d3dbe3; padding: 3px 5px; text-align: left; vertical-align: top; }
+  th { background: #edf2f6; }
+  .flow { display: flex; flex-wrap: wrap; gap: 4px; margin: 2px 0 4px; }
+  .flow b { background: #e7f1f8; border: 1px solid #b7cde0; border-radius: 3px; padding: 2px 5px; font-weight: 600; }
+  .note { background: #f6f8fa; padding: 5px 7px; margin-top: 4px; }
+  code { font-family: Consolas, monospace; font-size: 10px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>SMS Spam Review</h1>
+  <p class="sub">Предварительная фильтрация англоязычных SMS для модератора. Подозрительное сообщение уходит на проверку и не удаляется.</p>
+  <div class="cols">
+    <section class="col">
+      <h2>Задача</h2>
+      <p>Модератор входящих сообщений отправляет одно SMS или CSV до 1000 строк, получает оценку spam/ham, смотрит историю и исправляет метку. Ценность — очередь на ручную проверку вместо сплошного чтения. Снижение затрат на живом потоке не измерялось.</p>
+      <h2>Данные</h2>
+      <p>UCI SMS Spam Collection, Almeida и Hidalgo, CC BY 4.0, DOI 10.24432/C5CC84. Прочитано 5574 сообщения. После удаления нормализованных повторов 5159. Разбиение 3095 / 1032 / 1032, seed 42. Это не временная валидация. Обучающий корпус не выдаётся за новые отзывы пользователей.</p>
+      <h2>Модель</h2>
+      <p>TF-IDF, слова и биграммы, и LogisticRegression. Порог 0.49 выбран на validation. Test открыт после выбора: precision 0.931, recall 0.953, F1 0.942, FPR 0.010 (TN/FP/FN/TP = 895/9/6/122). Версия поставки <code>sms-v1-bc2add0f7838</code>. На независимом IMC recall падает до 0.594: старый корпус не доказывает качество современного потока.</p>
+    </section>
+    <section class="col">
+      <h2>Стек</h2>
+      <p>Streamlit, FastAPI и OpenAPI, PostgreSQL, Kafka, sklearn worker, Airflow каждые 5 минут, Prometheus и Grafana. Один <code>docker compose up -d --build</code>. Обучение заранее не требуется: Pipeline уже в образе. Повтор: <code>python -m training.train</code>.</p>
+      <h2>Путь запроса</h2>
+      <div class="flow">
+        <b>UI</b><b>API + outbox</b><b>Kafka</b><b>Worker</b><b>PostgreSQL</b><b>История</b>
+      </div>
+      <p>API отвечает 202 и <code>request_id</code>. Предсказание появляется после commit в БД. Повтор того же Idempotency-Key с тем же текстом возвращает тот же запрос, с другим текстом — 409. Остановка worker не теряет принятые сообщения.</p>
+      <h2>Что смотреть</h2>
+      <p>UI http://localhost:8501. OpenAPI http://localhost:8000/docs. Grafana http://localhost:3002 и Airflow http://localhost:8080, оба <code>admin / admin</code>. В аналитике пустая precision или recall означает пустой знаменатель, не ноль. Рядом указаны размер размеченной выборки и coverage.</p>
+    </section>
+  </div>
+  <h2>Замер стенда</h2>
+  <p id="bench">100 запросов с целевым темпом 1 запрос/с. End-to-end — это <code>predicted_at − submitted_at</code>, не время worker и не опрос UI. Условия и контейнерные CPU/RAM записаны вместе с результатом. Цель стенда: p95 не больше 5 секунд и все принятые запросы завершены. Это локальная проверка, не промышленный SLA.</p>
+  <table>
+    <tr><th>Показатель</th><th>Результат этого прогона</th></tr>
+    <tr><td>Принято / завершено</td><td id="bench-count">100 / 100, ошибок приёма 0, failed 0</td></tr>
+    <tr><td>p50 / p95 end-to-end</td><td id="bench-latency">262.8 мс / 491.5 мс, максимум 523.6 мс</td></tr>
+    <tr><td>Завершено в секунду / опустошение очереди</td><td id="bench-rate">1.01 в секунду, 0.10 с после последнего приёма</td></tr>
+    <tr><td>Ошибки и условия</td><td id="bench-host">09.12.2026, macOS 26.2 arm64, 10 ядер, 16 ГБ. В снимке Kafka 96% CPU. Модель sms-v1-bc2add0f7838.</td></tr>
+  </table>
+  <p class="note">Границы: один брокер и один PostgreSQL без высокой доступности; английский учебный корпус; добровольная разметка не является recall всего потока; сервис не подключён к SMS-оператору и не ловит фишинг как отдельную задачу.</p>
+</main>
+</body>
+</html>

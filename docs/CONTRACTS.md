@@ -21,10 +21,10 @@
 | Маршрут | Поведение |
 | --- | --- |
 | POST /v1/requests | text, заголовок Idempotency-Key UUID; 202 request_id/status=queued |
-| GET /v1/requests/{id} | queued/completed/failed; для completed prediction |
-| GET /v1/history | фильтры label/model_version/from/to, limit/offset |
+| GET /v1/requests/{id} | queued/completed/failed; текст, error_code; для completed prediction; feedback, если модератор уже сохранил метку |
+| GET /v1/history | фильтры label/model_version/from/to, limit/offset; у строки те же поля, что у чтения одного запроса |
 | POST /v1/requests/{id}/feedback | label=ham/spam, только после completed |
-| GET /v1/analytics | `last_successful_etl`, `data_cutoff` и строки витрин; пусто, если таблиц нет |
+| GET /v1/analytics | `last_successful_etl`, `data_cutoff` и строки витрин; `from`/`to` фильтруют почасовые и качественные строки; снимок очереди остаётся последним срезом; пусто, если таблиц нет |
 | GET /health/live, /health/ready | жизнь процесса / готовность зависимостей |
 | GET /docs | OpenAPI |
 
@@ -37,6 +37,9 @@ score — оценка класса spam, калибровка вероятно�
 
 `database/001_schema.sql` — стартовая схема. API атомарно вставляет requests и outbox.
 Publisher подтверждает отправку Kafka перед отметкой published_at. Повтор допустим.
+Если брокер недоступен, попытки продолжаются с паузой до 30 секунд. `max_attempts`
+не удаляет событие и не оставляет принятый запрос без доставки: в лог пишется
+`publish_over_threshold`, а следующая попытка всё равно выполняется.
 Worker блокирует строку requests, вставляет prediction и обновляет status в одной
 транзакции, после её завершения фиксирует offset. Повтор completed/failed не меняет результат.
 API не должен менять text после создания. Новая повторная оценка — новый request_id.

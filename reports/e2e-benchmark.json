@@ -1,0 +1,93 @@
+{
+  "measured_at": "2026-12-09T20:00:00.658822+00:00",
+  "definition": "e2e_ms = predictions.predicted_at - requests.submitted_at, milliseconds",
+  "client_visible_definition": "time from HTTP 202 until the paced batch has been submitted and a later poll sees a terminal status; this includes the remaining send window and is not the per-request UI latency",
+  "conditions": {
+    "platform": "macOS-26.2-arm64-arm-64bit",
+    "python": "3.11.9",
+    "cpu_count": 10,
+    "memory_bytes": 17179869184
+  },
+  "target_rate_per_s": 1.0,
+  "requested": 100,
+  "accepted": 100,
+  "accept_errors": 0,
+  "completed": 100,
+  "failed": 0,
+  "still_pending": 0,
+  "submit_window_s": 99.014,
+  "wall_clock_s": 101.55,
+  "completed_per_s": 1.0092,
+  "queue_drain_s": 0.1044,
+  "e2e_ms": {
+    "count": 100,
+    "min_ms": 10.777,
+    "p50_ms": 262.762,
+    "p95_ms": 491.545,
+    "max_ms": 523.552
+  },
+  "client_visible_ms": {
+    "count": 100,
+    "min_ms": 2535.631,
+    "p50_ms": 51928.449,
+    "p95_ms": 96361.055,
+    "max_ms": 101271.514
+  },
+  "goal_p95_under_5s_at_1_rps": true,
+  "model_versions": [
+    "sms-v1-bc2add0f7838"
+  ],
+  "container_stats": [
+    {
+      "name": "sms-spam-project-airflow-scheduler-1",
+      "cpu": "1.51%",
+      "memory": "495.5MiB / 7.75GiB"
+    },
+    {
+      "name": "sms-spam-project-airflow-webserver-1",
+      "cpu": "0.09%",
+      "memory": "765.4MiB / 7.75GiB"
+    },
+    {
+      "name": "sms-spam-project-api-1",
+      "cpu": "0.30%",
+      "memory": "48.56MiB / 7.75GiB"
+    },
+    {
+      "name": "sms-spam-project-grafana-1",
+      "cpu": "2.29%",
+      "memory": "93.55MiB / 7.75GiB"
+    },
+    {
+      "name": "sms-spam-project-kafka-1",
+      "cpu": "95.73%",
+      "memory": "432.9MiB / 7.75GiB"
+    },
+    {
+      "name": "sms-spam-project-postgres-1",
+      "cpu": "0.79%",
+      "memory": "63.7MiB / 7.75GiB"
+    },
+    {
+      "name": "sms-spam-project-prometheus-1",
+      "cpu": "1.57%",
+      "memory": "32.49MiB / 7.75GiB"
+    },
+    {
+      "name": "sms-spam-project-publisher-1",
+      "cpu": "0.20%",
+      "memory": "27.04MiB / 7.75GiB"
+    },
+    {
+      "name": "sms-spam-project-ui-1",
+      "cpu": "0.00%",
+      "memory": "126.7MiB / 7.75GiB"
+    },
+    {
+      "name": "sms-spam-project-worker-1",
+      "cpu": "0.10%",
+      "memory": "86.4MiB / 7.75GiB"
+    }
+  ],
+  "texts_recorded": false
+}
