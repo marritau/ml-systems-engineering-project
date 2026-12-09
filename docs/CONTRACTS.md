@@ -24,7 +24,7 @@
 | GET /v1/requests/{id} | queued/completed/failed; для completed prediction |
 | GET /v1/history | фильтры label/model_version/from/to, limit/offset |
 | POST /v1/requests/{id}/feedback | label=ham/spam, только после completed |
-| GET /v1/analytics | витрины роли 3, время последнего успешного обновления |
+| GET /v1/analytics | `last_successful_etl`, `data_cutoff`, строки витрин роли 3; пусто, пока таблиц нет |
 | GET /health/live, /health/ready | жизнь процесса / готовность зависимостей |
 | GET /docs | OpenAPI |
 

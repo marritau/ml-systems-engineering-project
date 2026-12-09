@@ -6,11 +6,8 @@
 
 ## Текущее состояние
 
-Готова первая роль: подготовка данных, сравнение моделей, оценка, упакованный sklearn
-Pipeline, Kafka worker, транзакционная запись предсказаний, контракты и тесты.
-Общая основа поднимает PostgreSQL, Kafka, создаёт топики и запускает worker.
-API, outbox publisher, Airflow/витрины, UI и Grafana ещё должны добавить роли 2–4.
-Это не завершённый финальный проект.
+Готовы данные и модель, worker, API, publisher, Airflow и аналитические витрины.
+UI и Grafana ещё не собраны. Это не завершённый финальный проект.
 
 ```mermaid
 flowchart LR
@@ -20,7 +17,7 @@ flowchart LR
  P --> K[Kafka sms.requests]
  K --> W[ML worker: готов]
  W --> DB
- ETL[Airflow: роль 3] --> DB
+ ETL[Airflow refresh_analytics] --> DB
  DB --> G[Grafana: роль 4]
 ```
 
@@ -44,7 +41,10 @@ flowchart LR
 | models/ | начальная модель для запуска без обучения |
 | services/worker/ | Kafka consumer, DB commit перед offset commit, Dockerfile |
 | contracts/ | проверка события и JSON Schema |
-| database/ | начальная схема PostgreSQL |
+| database/ | схема PostgreSQL, включая витрины |
+| dags/ | DAG Airflow: проверки и пересчёт витрин каждые 5 минут |
+| analytics/ | формулы и запуск одного среза |
+| airflow/ | образ scheduler/webserver |
 | tests/ | проверки модели, контрактов и порядка обработки |
 | sample_data/ | синтетические примеры для будущего UI |
 | docs/ | инструкции участников и ограничения |
@@ -71,11 +71,15 @@ docker compose config -q
 docker compose up -d --build
 docker compose ps
 docker compose logs --tail 50 worker
+docker compose logs --tail 50 airflow-scheduler
 ```
 
 Демонстрационные credentials PostgreSQL: sms/sms_local_password, база sms.
 Из контейнеров: postgres:5432, kafka:9092. С компьютера: localhost:5433 и localhost:9094.
-Worker metrics: http://localhost:8001/metrics . Без publisher/API поток пустой — это ожидаемо.
+Worker metrics: http://localhost:8001/metrics . API: http://localhost:8000/docs .
+Airflow: http://localhost:8080 (`admin` / `admin`). Первый запуск дольше: скачивается образ
+и создаётся служебная база `airflow`. DAG `refresh_analytics` не на паузе и идёт каждые 5 минут.
+Формулы, пороги пустых знаменателей и проверка повтора без дублей: [docs/ANALYTICS.md](docs/ANALYTICS.md).
 Для изменения локальных настроек используйте .env.example как образец .env.
 Изменение credentials не меняет уже созданную PostgreSQL volume.
 
