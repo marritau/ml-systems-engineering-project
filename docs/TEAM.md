@@ -1,18 +1,19 @@
 # Работа команды
 
 Распределение актуально для четырёх ролей. Дата основы: 08.12.2026.
-Роли 2–4 остаются работой участников, пустых приложений вместо них нет.
+Роль 4 ещё не собрана. Пустых приложений-заглушек вместо неё нет.
 
 | Роль | Каталоги и ответственность | Состояние |
 | --- | --- | --- |
 | 1 — ML | training/, ml/, models/, services/worker/, reports/ | реализовано; восемь сценариев Docker-интеграции проверены |
-| 2 — backend | services/api/, services/publisher/, database/, contracts/ | схема/контракт готовы, API/outbox publisher нужно написать |
-| 3 — инфраструктура и ETL | docker-compose.yml, dags/, analytics/ | основа PostgreSQL/Kafka/worker готова; Airflow/витрины нужно добавить |
+| 2 — backend | services/api/, services/publisher/, database/, contracts/ | API и publisher есть в services/; схему ведёт роль 2 |
+| 3 — инфраструктура и ETL | docker-compose.yml, dags/, analytics/, database/003_analytics.sql | Airflow, витрины, проверки качества и идемпотентный пересчёт добавлены в общий Compose |
 | 4 — UI и мониторинг | services/ui/, monitoring/, docs/one-pager | нужно реализовать Streamlit, Prometheus/Grafana, PDF |
 
 Участник 2 начинает с CONTRACTS.md и SQL: не меняет поля без ревью worker/UI.
-Участник 3 расширяет общий Compose, не создаёт второй основной Compose. Airflow
-считает витрины по PostgreSQL, повторный запуск идемпотентен; ошибки блокируют downstream.
+Участник 3 расширил общий Compose и не создавал второй. Airflow считает витрины по
+PostgreSQL каждые 5 минут. Повтор того же среза заменяет строки, а не удваивает счётчики.
+Ошибка проверки не публикует частичные витрины. Подробности: [ANALYTICS.md](ANALYTICS.md).
 Участник 4 начинает с примеров API в CONTRACTS.md, затем подключает реальный API.
 Метрики worker на :8001/metrics. Нужны очередь, freshness ETL и бизнес-метрики по feedback.
 Пустые знаменатели — отсутствие метрики, не нулевая точность. Добровольная feedback
