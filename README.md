@@ -2,29 +2,23 @@
 
 Сервис предварительной фильтрации англоязычных SMS для модератора.
 Подозрительные сообщения отмечаются для проверки, автоматического удаления нет.
-Польза — приоритизация ручного просмотра; снижение затрат в реальном бизнесе ещё не измерялось.
-
-## Текущее состояние
-
-Готовы данные и модель, worker, API, publisher, Airflow и аналитические витрины.
-UI и Grafana ещё не собраны. Это не завершённый финальный проект.
+Польза — приоритизация ручного просмотра. Снижение затрат на реальном потоке не измерялось.
 
 ```mermaid
 flowchart LR
- UI[Streamlit: роль 4] --> API[API: роль 2]
+ UI[Streamlit] --> API[API]
  API --> DB[(PostgreSQL)]
- DB --> P[Outbox publisher: роль 2]
+ DB --> P[Outbox publisher]
  P --> K[Kafka sms.requests]
- K --> W[ML worker: готов]
+ K --> W[ML worker]
  W --> DB
  ETL[Airflow refresh_analytics] --> DB
- DB --> G[Grafana: роль 4]
+ DB --> G[Grafana]
 ```
 
 ## Где работать
 
-Сначала прочитайте [распределение команды](docs/TEAM.md), затем
-[контракты v1](docs/CONTRACTS.md). [Данные и методология](docs/DATA.md).
+Роли: [docs/TEAM.md](docs/TEAM.md). Контракты: [docs/CONTRACTS.md](docs/CONTRACTS.md). Данные: [docs/DATA.md](docs/DATA.md).
 [Выбор UCI или Super SMS и внешняя проверка IMC](docs/DATASETS.md).
 Основная модель проверена отдельно на независимых сообщениях IMC: Recall 59.43%
 против 95.31% на исходном test UCI. Это ограничение переносимости, а не доказательство
@@ -32,7 +26,7 @@ flowchart LR
 на общем holdout, но превышает ориентир ложных срабатываний; default не изменён.
 Измеренные результаты и split hashes: [evaluation.json](reports/evaluation.json).
 Модель и её версия: [manifest.json](models/manifest.json).
-Выполненные и ожидающие проверки: [VALIDATION.md](docs/VALIDATION.md).
+Проверки: [docs/VALIDATION.md](docs/VALIDATION.md).
 
 | Путь | Содержимое |
 | --- | --- |
@@ -46,7 +40,7 @@ flowchart LR
 | analytics/ | формулы и запуск одного среза |
 | airflow/ | образ scheduler/webserver |
 | tests/ | проверки модели, контрактов и порядка обработки |
-| sample_data/ | синтетические примеры для будущего UI |
+| sample_data/ | синтетические примеры |
 | docs/ | инструкции участников и ограничения |
 
 ## Локальные проверки

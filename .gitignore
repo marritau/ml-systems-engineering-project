@@ -9,3 +9,5 @@ logs/
 .coverage
 htmlcov/
 .ruff_cache/
+plan.html
+project_task.txt.txt
