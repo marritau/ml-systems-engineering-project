@@ -29,6 +29,7 @@ app = FastAPI(title="SMS Spam Filter API", version="1.0.0", lifespan=lifespan)
 
 class SubmitRequest(BaseModel):
     text: str = Field(..., min_length=1, max_length=2000)
+    
     @field_validator("text")
     @classmethod
     def nonblank(cls, value):
@@ -153,21 +154,33 @@ async def get_history(
     db=Depends(get_db)
 ):
     async with db.acquire() as conn:
-        where_clauses = ["r.status = 'completed'"]
+        where_clauses = []
         params = []
         param_idx = 1
         
         if label:
-            where_clauses.append(f"p.label = ${param_idx}"); params.append(label); param_idx += 1
+            where_clauses.append(f"p.label = ${param_idx}")
+            params.append(label)
+            param_idx += 1
         if model_version:
-            where_clauses.append(f"p.model_version = ${param_idx}"); params.append(model_version); param_idx += 1
+            where_clauses.append(f"p.model_version = ${param_idx}")
+            params.append(model_version)
+            param_idx += 1
         if from_time:
-            where_clauses.append(f"r.submitted_at >= ${param_idx}::timestamptz"); params.append(from_time); param_idx += 1
+            where_clauses.append(f"r.submitted_at >= ${param_idx}::timestamptz")
+            params.append(from_time)
+            param_idx += 1
         if to_time:
-            where_clauses.append(f"r.submitted_at <= ${param_idx}::timestamptz"); params.append(to_time); param_idx += 1
+            where_clauses.append(f"r.submitted_at <= ${param_idx}::timestamptz")
+            params.append(to_time)
+            param_idx += 1
             
-        where_sql = " AND ".join(where_clauses)
-        count_row = await conn.fetchrow(f"SELECT COUNT(*) FROM requests r LEFT JOIN predictions p ON r.request_id = p.request_id WHERE {where_sql}", *params)
+        where_sql = " AND ".join(where_clauses) if where_clauses else "TRUE"
+        
+        count_row = await conn.fetchrow(
+            f"SELECT COUNT(*) FROM requests r LEFT JOIN predictions p ON r.request_id = p.request_id WHERE {where_sql}", 
+            *params
+        )
         
         rows = await conn.fetch(
             f"""SELECT r.request_id, r.status, r.text, r.submitted_at, p.label, p.score, p.threshold, p.model_version
@@ -178,10 +191,19 @@ async def get_history(
         
         items = []
         for row in rows:
-            item = {"request_id": str(row["request_id"]), "status": row["status"], "text": row["text"], "submitted_at": row["submitted_at"].isoformat() if row["submitted_at"] else None}
+            item = {
+                "request_id": str(row["request_id"]), 
+                "status": row["status"], 
+                "text": row["text"], 
+                "submitted_at": row["submitted_at"].isoformat() if row["submitted_at"] else None
+            }
             if row["label"]:
-                item["prediction"] = {"label": row["label"], "score": row["score"], "threshold": row["threshold"], "model_version": row["model_version"]}
+                item["prediction"] = {
+                    "label": row["label"], "score": row["score"], 
+                    "threshold": row["threshold"], "model_version": row["model_version"]
+                }
             items.append(item)
+            
         return {"items": items, "total": count_row["count"]}
 
 @app.get("/v1/analytics")
@@ -193,16 +215,21 @@ async def get_analytics(db=Depends(get_db)):
     except asyncpg.UndefinedTableError:
         last_etl = None # Роль 3 создаст эту таблицу позже
         
-    return {"last_successful_etl": last_etl, "marts": {"note": "Витрины mart_hourly_predictions и mart_review_quality доступны в БД"}}
+    return {
+        "last_successful_etl": last_etl, 
+        "marts": {"note": "Витрины mart_hourly_predictions и mart_review_quality доступны в БД"}
+    }
 
 @app.get("/health/live")
-async def health_live(): return {"status": "alive"}
+async def health_live(): 
+    return {"status": "alive"}
 
 @app.get("/health/ready")
 async def health_ready():
     global pool
     try:
-        async with pool.acquire() as conn: await conn.fetchval("SELECT 1")
+        async with pool.acquire() as conn: 
+            await conn.fetchval("SELECT 1")
         return {"status": "ready"}
     except Exception:
         raise HTTPException(status_code=503, detail="Database not ready")
